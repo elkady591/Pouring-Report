@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F3864">
-<meta name="app-build" content="20261204-1">
+<meta name="app-build" content="20261208-1">
 <title>Pouring Report</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png?v=3">
@@ -459,7 +459,12 @@ function render(){
     t('EXPECTED FINISH', '<span style="display:inline;font-size:16px;color:inherit;letter-spacing:0">' + M.finish + '</span>') + t('REJECTED', fmt(M.rejected) + ' m³' + (M.rejTxt ? '<small style="display:block;font-size:12.5px;font-weight:700;color:var(--grey)">' + M.rejTxt + '</small>' : ''), M.rejected > 0 ? 'bad' : '') +
     `<div class="tile wide"><span>PROGRESS${M.progress === null ? '' : ' · ' + Math.round(M.progress*100) + '%'} · ${M.trucks} TRUCKS${M.toCheck ? ' · <span style="display:inline;color:#9a5b00">⚠ ' + M.toCheck + ' TO CHECK</span>' : ''}</span><div class="blocks">${Array.from({length:20}, (_, i) => `<i class="${i < Math.round(Math.max(0, Math.min(1, M.progress || 0)) * 20) ? 'on' : ''}"></i>`).join('')}</div></div>`;
   draw(p, M);
-  $('hours').innerHTML = M.hours.length ? M.hours.map(h => `<div class="hour"><div class="h"><span>${h.label}</span><em class="muted" style="font-style:normal">${h.trucks} trucks</em><i class="chip ${h.state}" style="font-style:${h.state === 'p' ? 'italic' : 'normal'}">${fmt(h.rate)}</i></div>
+  // the entry boxes (only) run one hour ahead, so the next hour's rate / comment / PAUSE can be set before its first
+  // truck; the report picture and table show that hour only once it has trucks
+  let boxes = M.hours;
+  if (M.hours.length && M.hours.length < 48 && !p.finished) { const lab = +M.hours[M.hours.length - 1].key + 60, key = String(lab);
+    boxes = M.hours.concat([{key, label: hhmm(lab) + ' – ' + hhmm(lab + 60), comment: p.comments[key] || '', next: true}]); }
+  $('hours').innerHTML = boxes.length ? boxes.map(h => `<div class="hour"><div class="h"><span>${h.label}</span>${h.next ? '<em class="muted" style="font-style:normal;font-weight:700">NEXT HOUR</em>' : `<em class="muted" style="font-style:normal">${h.trucks} trucks</em><i class="chip ${h.state}" style="font-style:${h.state === 'p' ? 'italic' : 'normal'}">${fmt(h.rate)}</i>`}</div>
       <div class="e"><input type="number" inputmode="decimal" placeholder="Client asked" data-ch="${h.key}" value="${esc(p.changes[h.key] === undefined ? '' : p.changes[h.key])}"><button class="sm" data-pause="${h.key}">PAUSE</button><button class="sm add${String(M.addFrom) === h.key ? ' on' : ''}" data-add="${h.key}" title="Client stopped here and will ask for additional quantity">ADDITIONAL</button><input placeholder="Comment" data-cm="${h.key}" value="${esc(h.comment)}"></div></div>`).join('') : '<div class="muted">Add messages to see the hours.</div>';
   renderMsgs(); renderSetup(); renderSync();
 }
