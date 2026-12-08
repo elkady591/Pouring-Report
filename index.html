@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F3864">
-<meta name="app-build" content="20261208-1">
+<meta name="app-build" content="20261208-2">
 <title>Pouring Report</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png?v=3">
@@ -101,7 +101,7 @@ textarea{min-height:120px;resize:vertical;direction:ltr}
   <section class="view" id="v-msgs">
     <div class="card"><h2>Paste messages from the group</h2>
       <textarea id="paste" placeholder="Copy the truck messages in WhatsApp and paste them here…"></textarea>
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="big" id="bAdd" style="margin:0">Add messages</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="big" id="bAdd" style="margin:0">Add messages</button><button class="big" id="bShareMsgs" style="margin:0">Share messages</button></div>
       <div class="muted" id="addInfo" style="margin-top:8px"></div></div>
     <div class="card"><h2 id="mHead">Messages</h2><div id="sCheck"></div><div id="selBar"></div><div id="msgs"></div><div id="delBar"></div></div>
   </section>
@@ -264,9 +264,9 @@ function compute(p){
     let start = Math.round(first / 15) * 15;
     if (p.start) { const a = p.start.split(':'); start = +a[0]*60 + +a[1]; }
     const nH = Math.max(1, Math.min(48, Math.floor((last - start) / 60) + 1));
-    // ADDITIONAL: the client stopped in hour p.addFrom and asked for additional quantity afterwards. Those later
+    // ADDITIONAL: the client stopped and asked for additional quantity in hour p.addFrom. That hour and the later
     // hours are grey and left out of ACTUAL AVG RATE and AVG REQUESTED RATE (TOTAL / quantities still count them)
-    const cut = p.addFrom !== undefined && p.addFrom !== null && p.addFrom !== '' ? +p.addFrom + 60 : null;
+    const cut = p.addFrom !== undefined && p.addFrom !== null && p.addFrom !== '' ? +p.addFrom : null;
     const main = cut === null ? timed : timed.filter(r => r.t < cut), lastM = main.length ? Math.max(...main.map(r => r.t)) : first;
     let req = +p.req || 0, wSum = 0, wMin = 0;
     for (let i = 0; i < nH; i++) {
@@ -292,7 +292,7 @@ function compute(p){
     M.reqAvg = wMin > 0 ? wSum / wMin : req;
     M.avg = cut === null ? (last - first >= 30 ? M.loaded / ((last - first) / 60) : null)
       : (lastM - first >= 30 ? main.reduce((a, r) => a + (r.qty || 0), 0) / ((lastM - first) / 60) : null);
-    M.addFrom = cut === null ? null : cut - 60;
+    M.addFrom = cut;
   } else { M.reqNow = M.reqAvg = +p.req || 0; M.avg = null; }
   M.avgOk = M.avg !== null && Math.round(M.avg) >= Math.round(M.reqAvg);
   // once the client changed the rate: big = AVG REQUESTED RATE, small = the rate on the pouring card (Setup)
@@ -523,6 +523,16 @@ $('bAdd').onclick = () => {
   $('addInfo').textContent = `${added} added` + (dup ? ` · ${dup} already there (skipped)` : '') + (noise ? ` · ${noise} lines ignored (not truck messages)` : '');
   toast(added ? added + ' messages added' : 'Nothing new to add');
 };
+// Share messages = every message of this pour on its own line, oldest first, on the clipboard (paste anywhere)
+$('bShareMsgs').onclick = async () => {
+  const lines = M.rows.filter(r => !r.dup).map(r => r.text);
+  if (!lines.length) { toast('No messages yet'); return; }
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove();
+    if (!ok) { toast('Could not copy here'); return; } }
+  toast(lines.length + ' messages copied ✓ — paste them anywhere');
+};
 $('msgs').addEventListener('click', e => {
   const row = e.target.closest('.msg'); if (!row) return; const p = cur(), i = +row.dataset.i, a = e.target.dataset.a;
   if (SEL) { const t = cleanLine(p.msgs[i].t); SEL.has(t) ? SEL.delete(t) : SEL.add(t); renderMsgs(); return; }   // selecting: a tap ticks the message
@@ -712,7 +722,7 @@ $('bXls').onclick = async () => {
       if (m.ok) G.str('N' + (2 + i), 'ok'); });   // load accepted ("I loaded it like this")
     store(sheetPath.Log, L.doc); store(sheetPath.Messages, G.doc);
     if (M.addFrom !== null && M.addFrom !== undefined && sheetPath.Calc) {   // ADDITIONAL: the minute the additional quantity starts (Calc!M16)
-      const K = sheet(sheetPath.Calc); K.num('M16', M.addFrom + 60); store(sheetPath.Calc, K.doc); }
+      const K = sheet(sheetPath.Calc); K.num('M16', M.addFrom); store(sheetPath.Calc, K.doc); }
 
     // The file has no macros (Windows blocks macros in downloaded files), so the shapes the Excel macro
     // normally updates are set here: progress blocks, AVG / REJECTED colours, tile texts and the table frame.
